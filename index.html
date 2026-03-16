@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>CPU Scheduling Visualizer</title>
+
+<style>
+
+*{
+box-sizing:border-box;
+font-family:'Segoe UI',sans-serif;
+}
+
+body{
+margin:0;
+background:linear-gradient(135deg,#0f172a,#020617);
+color:white;
+}
+
+header{
+text-align:center;
+padding:25px;
+font-size:32px;
+font-weight:600;
+background:linear-gradient(90deg,#4f46e5,#9333ea);
+letter-spacing:1px;
+box-shadow:0 5px 20px rgba(0,0,0,0.4);
+}
+
+.container{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:30px;
+padding:40px;
+max-width:1200px;
+margin:auto;
+}
+
+.card{
+background:#1e293b;
+padding:25px;
+border-radius:14px;
+box-shadow:0 8px 25px rgba(0,0,0,0.4);
+transition:0.3s;
+}
+
+.card:hover{
+transform:translateY(-3px);
+}
+
+h3{
+margin-top:0;
+color:#cbd5f5;
+}
+
+input,select{
+width:100%;
+padding:12px;
+margin:10px 0;
+border:none;
+border-radius:8px;
+background:#0f172a;
+color:white;
+outline:none;
+}
+
+input:focus,select:focus{
+border:1px solid #6366f1;
+}
+
+button{
+padding:12px;
+width:100%;
+border:none;
+border-radius:8px;
+font-weight:bold;
+cursor:pointer;
+transition:0.3s;
+font-size:15px;
+}
+
+.addbtn{
+background:#6366f1;
+color:white;
+}
+
+.addbtn:hover{
+background:#4f46e5;
+}
+
+.runbtn{
+background:#22c55e;
+color:white;
+}
+
+.runbtn:hover{
+background:#16a34a;
+}
+
+.processTable{
+margin-top:15px;
+background:#0f172a;
+border-radius:8px;
+overflow:hidden;
+}
+
+.processTable div{
+padding:10px;
+border-bottom:1px solid #1e293b;
+}
+
+.processTable div:last-child{
+border-bottom:none;
+}
+
+.gantt{
+background:#1e293b;
+margin:30px auto;
+padding:25px;
+border-radius:14px;
+max-width:1200px;
+box-shadow:0 8px 25px rgba(0,0,0,0.4);
+}
+
+#ganttChart{
+margin-top:15px;
+display:flex;
+flex-wrap:wrap;
+gap:6px;
+}
+
+.bar{
+padding:18px 25px;
+border-radius:6px;
+font-weight:bold;
+color:white;
+box-shadow:0 3px 10px rgba(0,0,0,0.3);
+}
+
+.stats{
+display:grid;
+grid-template-columns:repeat(3,1fr);
+gap:25px;
+max-width:1200px;
+margin:30px auto;
+padding:0 40px 40px 40px;
+}
+
+.statcard{
+background:#1e293b;
+padding:25px;
+border-radius:14px;
+text-align:center;
+font-size:18px;
+box-shadow:0 8px 25px rgba(0,0,0,0.4);
+}
+
+.statcard div{
+font-size:28px;
+margin-top:10px;
+color:#60a5fa;
+font-weight:bold;
+}
+
+@media(max-width:900px){
+
+.container{
+grid-template-columns:1fr;
+}
+
+.stats{
+grid-template-columns:1fr;
+}
+
+}
+
+</style>
+</head>
+
+<body>
+
+<header>CPU Scheduling Visualizer</header>
+
+<div class="container">
+
+<div class="card">
+
+<h3>Add Process</h3>
+
+<input id="pid" placeholder="Process ID (P1)">
+<input id="arrival" type="number" placeholder="Arrival Time">
+<input id="burst" type="number" placeholder="Burst Time">
+
+<button class="addbtn" onclick="addProcess()">Add Process</button>
+
+<div class="processTable" id="processList"></div>
+
+</div>
+
+<div class="card">
+
+<h3>Select Algorithm</h3>
+
+<select id="algorithm">
+<option value="fcfs">FCFS</option>
+<option value="sjf">SJF</option>
+</select>
+
+<br><br>
+
+<button class="runbtn" onclick="runSimulation()">Run Simulation</button>
+
+</div>
+
+</div>
+
+<div class="gantt">
+
+<h3>Gantt Chart</h3>
+
+<div id="ganttChart"></div>
+
+</div>
+
+<div class="stats">
+
+<div class="statcard">
+Avg Waiting Time
+<div id="avgWT">0</div>
+</div>
+
+<div class="statcard">
+Avg Turnaround Time
+<div id="avgTAT">0</div>
+</div>
+
+<div class="statcard">
+CPU Utilization
+<div id="cpuUtil">0%</div>
+</div>
+
+</div>
+
+<script>
+
+let processes=[]
+
+function addProcess(){
+
+let pid=document.getElementById("pid").value
+let arrival=parseInt(document.getElementById("arrival").value)
+let burst=parseInt(document.getElementById("burst").value)
+
+if(pid==""||isNaN(arrival)||isNaN(burst)){
+alert("Fill all fields")
+return
+}
+
+processes.push({pid,arrival,burst})
+
+renderProcessList()
+
+document.getElementById("pid").value=""
+document.getElementById("arrival").value=""
+document.getElementById("burst").value=""
+
+}
+
+function renderProcessList(){
+
+let list=document.getElementById("processList")
+list.innerHTML=""
+
+processes.forEach(p=>{
+list.innerHTML+=`<div>${p.pid} | AT:${p.arrival} | BT:${p.burst}</div>`
+})
+
+}
+
+function runSimulation(){
+
+if(processes.length==0){
+alert("Add processes first")
+return
+}
+
+let algo=document.getElementById("algorithm").value
+
+let proc=[...processes]
+
+if(algo=="sjf"){
+proc.sort((a,b)=>a.burst-b.burst)
+}else{
+proc.sort((a,b)=>a.arrival-b.arrival)
+}
+
+let time=0
+let totalWT=0
+let totalTAT=0
+
+let gantt=document.getElementById("ganttChart")
+gantt.innerHTML=""
+
+proc.forEach(p=>{
+
+if(time<p.arrival){
+time=p.arrival
+}
+
+let start=time
+let finish=time+p.burst
+
+let wt=start-p.arrival
+let tat=finish-p.arrival
+
+totalWT+=wt
+totalTAT+=tat
+
+time=finish
+
+let color=`hsl(${Math.random()*360},70%,60%)`
+
+gantt.innerHTML+=`<div class="bar" style="background:${color}">${p.pid}</div>`
+
+})
+
+let avgWT=(totalWT/proc.length).toFixed(2)
+let avgTAT=(totalTAT/proc.length).toFixed(2)
+
+let totalBurst=proc.reduce((sum,p)=>sum+p.burst,0)
+let cpuUtil=((totalBurst/time)*100).toFixed(1)
+
+document.getElementById("avgWT").innerText=avgWT
+document.getElementById("avgTAT").innerText=avgTAT
+document.getElementById("cpuUtil").innerText=cpuUtil+"%"
+
+}
+
+</script>
+
+</body>
+</html>
